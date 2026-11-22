@@ -5,7 +5,14 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 
-from artifacts import ArtifactOwner, ArtifactProducer, ArtifactRevision, ProducerKind, StorageMode
+from artifacts import (
+    ArtifactOwner,
+    ArtifactProducer,
+    ArtifactRepository,
+    ArtifactRevision,
+    ProducerKind,
+    StorageMode,
+)
 from runtime import (
     ProjectLifecycleStatus,
     ProjectRuntimeV1,
@@ -20,7 +27,7 @@ from runtime import (
 from understanding import PRIMARY_VIDEO_ROLE
 
 from .capabilities import Planner
-from .control import EDITOR_WORKFLOW_PIN
+from .control import is_supported_editor_pin
 from .executors import (
     PlanInputs,
     current_plan_inputs,
@@ -33,6 +40,33 @@ from .executors import (
 from .models import EDIT_PLAN_TYPE, EditPlanV1
 from .review import EditPlanDraft
 from .workflow import PLAN_EXECUTOR_ID, PLAN_STAGE_ID
+
+
+def load_edit_plan_revision(
+    artifacts: ArtifactRepository, project: ProjectRuntimeV1, artifact_id: str
+) -> tuple[ArtifactRevision, EditPlanV1, PlanInputs]:
+    """Validate a saved Plan and load its recorded context without configuring a planner."""
+    revision = artifacts.get_revision(artifact_id)
+    family = artifacts.get_family(revision.family_id)
+    if family.owner != ArtifactOwner.project(project.project_id):
+        raise ValueError("Edit Plan must belong to this Project")
+    if (
+        revision.deleted_at is not None
+        or revision.purged_at is not None
+        or family.artifact_type != EDIT_PLAN_TYPE
+        or revision.artifact_type != EDIT_PLAN_TYPE
+        or revision.payload_schema_version != EditPlanV1.SCHEMA_VERSION
+    ):
+        raise ValueError("revision must be a live edit_plan.v1 Artifact")
+    inputs = load_plan_inputs(artifacts, project.project_id, revision.input_refs)
+    source_ref = next(ref for ref in inputs.refs if ref.slot == PRIMARY_VIDEO_ROLE)
+    if source_ref.id != project.source_bindings.get(PRIMARY_VIDEO_ROLE):
+        raise ValueError("plan context must match this Project's primary source")
+    if family.variant_key != inputs.control.format_preset:
+        raise ValueError("Edit Plan Family variant must match its Director Control format")
+    payload = EditPlanV1.from_json_bytes(artifacts.resolve_content(artifact_id).read_bytes())
+    payload.validate_context(inputs.understanding, inputs.control)
+    return revision, payload, inputs
 
 
 class PlanningService:
@@ -244,27 +278,7 @@ class PlanningService:
     def _load_plan(
         self, project: ProjectRuntimeV1, artifact_id: str
     ) -> tuple[ArtifactRevision, EditPlanV1, PlanInputs]:
-        revision = self.artifacts.get_revision(artifact_id)
-        family = self.artifacts.get_family(revision.family_id)
-        if family.owner != ArtifactOwner.project(project.project_id):
-            raise ValueError("Edit Plan must belong to this Project")
-        if (
-            revision.deleted_at is not None
-            or revision.purged_at is not None
-            or family.artifact_type != EDIT_PLAN_TYPE
-            or revision.artifact_type != EDIT_PLAN_TYPE
-            or revision.payload_schema_version != EditPlanV1.SCHEMA_VERSION
-        ):
-            raise ValueError("revision must be a live edit_plan.v1 Artifact")
-        inputs = load_plan_inputs(self.artifacts, project.project_id, revision.input_refs)
-        source_ref = next(ref for ref in inputs.refs if ref.slot == PRIMARY_VIDEO_ROLE)
-        if source_ref.id != project.source_bindings.get(PRIMARY_VIDEO_ROLE):
-            raise ValueError("plan context must match this Project's primary source")
-        if family.variant_key != inputs.control.format_preset:
-            raise ValueError("Edit Plan Family variant must match its Director Control format")
-        payload = EditPlanV1.from_json_bytes(self.artifacts.resolve_content(artifact_id).read_bytes())
-        payload.validate_context(inputs.understanding, inputs.control)
-        return revision, payload, inputs
+        return load_edit_plan_revision(self.artifacts, project, artifact_id)
 
     def _save_child(
         self, base: ArtifactRevision, payload: EditPlanV1, producer: ArtifactProducer, metadata: dict
@@ -299,8 +313,8 @@ class PlanningService:
 
     @staticmethod
     def _validate_editor_project(project: ProjectRuntimeV1, *, require_active: bool) -> None:
-        if project.workflow != EDITOR_WORKFLOW_PIN:
-            raise ValueError("Planning requires video_grounded.editor@1.0")
+        if not is_supported_editor_pin(project.workflow):
+            raise ValueError("Planning requires video_grounded.editor@1.0 or @1.1")
         if project.deleted_at is not None or (
             require_active and project.lifecycle_status is not ProjectLifecycleStatus.ACTIVE
         ):

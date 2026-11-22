@@ -29,7 +29,7 @@ from .capabilities import (
     PlannerResult,
     plan_with_director,
 )
-from .control import DIRECTOR_CONTROL_TYPE, EDITOR_WORKFLOW_PIN, DirectorControlV1
+from .control import DIRECTOR_CONTROL_TYPE, DirectorControlV1, is_supported_editor_pin
 from .models import EditPlanBaseline, EditPlanScene, EditPlanV1
 from .workflow import PLAN_EXECUTOR_ID, PLAN_STAGE_ID
 
@@ -126,8 +126,8 @@ def load_plan_inputs(
 def current_plan_inputs(runtime: WorkflowRuntime, project_id: str) -> PlanInputs:
     """Resolve the exact selected control and fresh, approved Active Understanding."""
     project = runtime.projects.get_project(project_id)
-    if project.workflow != EDITOR_WORKFLOW_PIN:
-        raise ValueError("Planning requires video_grounded.editor@1.0")
+    if not is_supported_editor_pin(project.workflow):
+        raise ValueError("Planning requires video_grounded.editor@1.0 or @1.1")
     if project.deleted_at is not None or project.lifecycle_status is not ProjectLifecycleStatus.ACTIVE:
         raise ValueError("Planning requires an active Project")
     if project.source_bindings.keys() != {PRIMARY_VIDEO_ROLE}:
@@ -267,7 +267,7 @@ class PlanningExecutor:
             raise ValueError("planner profile must be a nonempty string")
 
     def __call__(self, context: RuntimeExecutionContext) -> ArtifactOutputSpec:
-        if context.stage_id != PLAN_STAGE_ID or context.project.workflow != EDITOR_WORKFLOW_PIN:
+        if context.stage_id != PLAN_STAGE_ID or not is_supported_editor_pin(context.project.workflow):
             raise ValueError("Planning executor requires the editor plan_source Stage")
         if any(not isinstance(ref, RuntimeRef) for ref in context.input_bindings.values()):
             raise ValueError("Planning requires a single reference for every bound input")

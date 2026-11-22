@@ -20,12 +20,17 @@ from runtime import ProjectLifecycleStatus, ProjectRuntimeV1, ProjectService, Wo
 
 
 EDITOR_WORKFLOW_PIN = WorkflowPin("video_grounded.editor", "1.0")
+TIMELINE_EDITOR_WORKFLOW_PIN = WorkflowPin("video_grounded.editor", "1.1")
 DIRECTOR_CONTROL_TYPE = "director_control"
 _LANGUAGE_PATTERN = re.compile(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*")
 _TEXT_ARRAY_FIELDS = ("tone_keywords", "must_include", "prefer_include", "avoid")
 _OPTIONAL_TEXT_FIELDS = (
     "topic_focus", "audience", "hook_direction", "key_message", "cta_direction", "notes",
 )
+
+
+def is_supported_editor_pin(pin: WorkflowPin) -> bool:
+    return pin in (EDITOR_WORKFLOW_PIN, TIMELINE_EDITOR_WORKFLOW_PIN)
 
 
 def _required_text(value: object, name: str) -> str:
@@ -179,8 +184,8 @@ class DirectorControlService:
 
     def _require_active_editor(self, project_id: str) -> None:
         project = self.projects.get_project(project_id)
-        if project.workflow != EDITOR_WORKFLOW_PIN:
-            raise ValueError("Director Control requires video_grounded.editor@1.0")
+        if not is_supported_editor_pin(project.workflow):
+            raise ValueError("Director Control requires video_grounded.editor@1.0 or @1.1")
         if project.deleted_at is not None or project.lifecycle_status is not ProjectLifecycleStatus.ACTIVE:
             raise ValueError("Director Control requires an active Project")
 
