@@ -314,7 +314,7 @@ class PlanningService:
     @staticmethod
     def _validate_editor_project(project: ProjectRuntimeV1, *, require_active: bool) -> None:
         if not is_supported_editor_pin(project.workflow):
-            raise ValueError("Planning requires video_grounded.editor@1.0 or @1.1")
+            raise ValueError("Planning requires video_grounded.editor@1.0, @1.1, or @1.2")
         if project.deleted_at is not None or (
             require_active and project.lifecycle_status is not ProjectLifecycleStatus.ACTIVE
         ):

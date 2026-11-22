@@ -23,7 +23,7 @@ from artifacts import (
     ProducerKind,
     StorageMode,
 )
-from planning.control import TIMELINE_EDITOR_WORKFLOW_PIN
+from planning.control import is_supported_timeline_pin
 from runtime import ProjectLifecycleStatus, ProjectRuntimeV1, ProjectService
 from understanding import PRIMARY_VIDEO_ROLE
 
@@ -241,8 +241,8 @@ class PreparedSourceService:
 
     def select(self, project_id: str, artifact_id: str | None) -> ProjectRuntimeV1:
         project = self.projects.get_project(project_id)
-        if project.workflow != TIMELINE_EDITOR_WORKFLOW_PIN:
-            raise ValueError("Prepared source video selection requires video_grounded.editor@1.1")
+        if not is_supported_timeline_pin(project.workflow):
+            raise ValueError("Prepared source video selection requires video_grounded.editor@1.1 or @1.2")
         if project.deleted_at is not None or project.lifecycle_status is not ProjectLifecycleStatus.ACTIVE:
             raise ValueError("Prepared source video selection requires an active Project")
         asset_id = project.source_bindings.get(PRIMARY_VIDEO_ROLE)

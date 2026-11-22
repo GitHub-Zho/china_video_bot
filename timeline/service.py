@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from artifacts import ArtifactInputRef, ArtifactOwner, InputRefKind, ProducerKind
-from planning.control import TIMELINE_EDITOR_WORKFLOW_PIN
+from planning.control import is_supported_timeline_pin
 from planning.service import load_edit_plan_revision
 from planning.workflow import PLAN_STAGE_ID
 from runtime import (
@@ -48,8 +48,8 @@ _INPUT_KINDS = {
 
 
 def _validate_project(project: ProjectRuntimeV1, *, mutable: bool = True) -> str:
-    if project.workflow != TIMELINE_EDITOR_WORKFLOW_PIN:
-        raise ValueError("Timeline requires video_grounded.editor@1.1")
+    if not is_supported_timeline_pin(project.workflow):
+        raise ValueError("Timeline requires video_grounded.editor@1.1 or @1.2")
     if project.deleted_at is not None or (
         mutable and project.lifecycle_status is not ProjectLifecycleStatus.ACTIVE
     ):

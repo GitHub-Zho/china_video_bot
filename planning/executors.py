@@ -127,7 +127,7 @@ def current_plan_inputs(runtime: WorkflowRuntime, project_id: str) -> PlanInputs
     """Resolve the exact selected control and fresh, approved Active Understanding."""
     project = runtime.projects.get_project(project_id)
     if not is_supported_editor_pin(project.workflow):
-        raise ValueError("Planning requires video_grounded.editor@1.0 or @1.1")
+        raise ValueError("Planning requires video_grounded.editor@1.0, @1.1, or @1.2")
     if project.deleted_at is not None or project.lifecycle_status is not ProjectLifecycleStatus.ACTIVE:
         raise ValueError("Planning requires an active Project")
     if project.source_bindings.keys() != {PRIMARY_VIDEO_ROLE}:

@@ -90,11 +90,11 @@ def test_new_registration_reopens_all_three_projects_with_their_original_pins(tm
     assert "build_timeline" not in understanding.stage_runs
 
 
-def test_planning_accepts_only_the_two_supported_editor_pins():
+def test_planning_accepts_default_editor_and_timeline_pins_but_not_unknown_workflows():
     assert TIMELINE_EDITOR_WORKFLOW_PIN == WorkflowPin("video_grounded.editor", "1.1")
     assert is_supported_editor_pin(TIMELINE_EDITOR_WORKFLOW_PIN)
     assert is_supported_editor_pin(WorkflowPin("video_grounded.editor", "1.0"))
-    assert not is_supported_editor_pin(WorkflowPin("video_grounded.editor", "1.2"))
+    assert not is_supported_editor_pin(WorkflowPin("video_grounded.editor", "1.3"))
     assert not is_supported_editor_pin(WorkflowPin("video_grounded.understand", "1.0"))
 
 
