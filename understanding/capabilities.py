@@ -6,6 +6,8 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
+from platform_support import media_tool
+
 from .models import TranscriptSpan, TranscriptV1
 
 
@@ -14,7 +16,7 @@ def probe_media_duration(media_handle: str) -> float:
         raise ValueError("media_handle must be a non-empty string")
     completed = subprocess.run(
         [
-            "ffprobe",
+            media_tool("ffprobe"),
             "-v",
             "error",
             "-show_entries",

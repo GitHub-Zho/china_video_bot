@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
-import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from uuid import uuid4
 
+from platform_support import media_tool
 from artifacts import ArtifactOwner, ArtifactRepository
 from planning.capabilities import PlannerRequest, PlannerResult
 from planning.control import PREVIEW_EDITOR_WORKFLOW_PIN
@@ -198,8 +197,7 @@ def _demo_plan(request: PlannerRequest) -> PlannerResult:
 
 
 def _make_demo_video() -> bytes:
-    adjacent = Path(sys.executable).with_name("ffmpeg")
-    binary = os.environ.get("FFMPEG_BIN", str(adjacent) if adjacent.is_file() else "ffmpeg")
+    binary = media_tool("ffmpeg")
     inputs = (
         f"color=c=0x173454:s=320x180:r=25:d={_DEMO_SPLIT}",
         f"color=c=0x4ACFC0:s=52x38:r=25:d={_DEMO_SPLIT}",

@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Protocol
 
+from platform_support import fsync_directory, replace_file
+
 from .models import Checksum, ContentRef, StorageMode
 
 
@@ -207,7 +209,7 @@ class FileContentStore:
                 temporary_file.write(data)
                 temporary_file.flush()
                 os.fsync(temporary_file.fileno())
-            os.replace(temporary_name, destination)
+            replace_file(temporary_name, destination)
             self._fsync_directory(destination.parent)
         except BaseException:
             try:
@@ -216,13 +218,7 @@ class FileContentStore:
                 pass
             raise
 
-    @staticmethod
-    def _fsync_directory(directory: Path) -> None:
-        descriptor = os.open(directory, os.O_RDONLY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+    _fsync_directory = staticmethod(fsync_directory)
 
     @staticmethod
     def _verify(path: Path, content_ref: ContentRef) -> None:

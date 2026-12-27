@@ -12,12 +12,15 @@ which means faster processing and no Python memory limits on large frames.
 MoviePy path kept as fallback for legacy image-only calls.
 """
 import random
+import os
 import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 import re
+
+from platform_support import filter_path, concat_entry
 
 from config.settings import (
     YOUTUBE_W, YOUTUBE_H, REELS_W, REELS_H,
@@ -49,10 +52,14 @@ def _caption_font() -> str:
         return str(anton)
     # Fall back to a system bold font
     import platform
-    sys_fonts = (["/System/Library/Fonts/Helvetica.ttc"]
-                 if platform.system() == "Darwin"
-                 else ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"])
-    return next((f for f in sys_fonts if Path(f).exists()), "")
+    if platform.system() == "Windows":
+        fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+        sys_fonts = [fonts / "arialbd.ttf", fonts / "segoeuib.ttf"]
+    elif platform.system() == "Darwin":
+        sys_fonts = ["/System/Library/Fonts/Helvetica.ttc"]
+    else:
+        sys_fonts = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
+    return next((str(f) for f in sys_fonts if Path(f).exists()), "")
 
 
 # ── Subtitle capability ────────────────────────────────────────────────────────
@@ -345,12 +352,12 @@ def _corner_label_filter(text: str, video_w: int, video_h: int, tmp_dir: Path) -
     if not text:
         return ""
     font = _caption_font()
-    font_arg = f"fontfile={font.replace(':', chr(92)+':')}:" if font else ""
+    font_arg = f"fontfile={filter_path(font)}:" if font else ""
     fs = max(20, int(video_h * 0.026))
     pad = int(video_w * 0.03)
     lf = tmp_dir / "label.txt"
     lf.write_text(text.upper().strip(), encoding="utf-8")
-    tf = str(lf).replace(":", "\\:")
+    tf = filter_path(lf)
     return (f",drawtext={font_arg}fontsize={fs}:fontcolor=white:borderw=2:"
             f"bordercolor=black@0.9:box=1:boxcolor=black@0.55:boxborderw=10:"
             f"x={pad}:y={pad}:textfile={tf}")
@@ -368,7 +375,7 @@ def _hook_overlay_filter(hook_text: str, video_w: int, video_h: int,
     if not hook_text:
         return ""
     font = _caption_font()
-    font_arg = f"fontfile={font.replace(':', chr(92)+':')}:" if font else ""
+    font_arg = f"fontfile={filter_path(font)}:" if font else ""
 
     line_h    = int(video_w * 0.058)
     char_w    = 0.46 * line_h
@@ -385,7 +392,7 @@ def _hook_overlay_filter(hook_text: str, video_w: int, video_h: int,
     for i, line in enumerate(lines):
         lf = tmp_dir / f"hook_{i}.txt"
         lf.write_text(line, encoding="utf-8")
-        tf = str(lf).replace(":", "\\:")
+        tf = filter_path(lf)
         parts.append(
             f"drawtext={font_arg}"
             f"fontsize={line_h}:fontcolor=white:borderw=5:bordercolor=black@0.9:"
@@ -448,9 +455,9 @@ def _burn_subtitles(raw_path: str, audio_path: str,
     elif mode == "libass":
         font_size = max(20, int(video_h * (params.fontsize_pct * 0.8)))
         margin_v  = int(video_h * (1 - params.subtitle_y))
-        safe_srt  = active_srt.replace("\\", "/").replace(":", "\\:")
+        safe_srt  = filter_path(active_srt)
         # Use the bundled Anton via fontsdir so libass matches the drawtext look
-        fonts_dir = str(_PROJECT_ROOT / "assets" / "fonts").replace(":", "\\:")
+        fonts_dir = filter_path(_PROJECT_ROOT / "assets" / "fonts")
         font_name = "Anton" if (_PROJECT_ROOT / "assets" / "fonts"
                                 / "Anton-Regular.ttf").exists() else "Arial Bold"
         vf_chain = (
@@ -536,7 +543,7 @@ def _drawtext_filter(srt_path: str, tmp_dir: Path,
 
     # ── Font: bundled Anton (Reels caption style) ──────────────────────────────
     font_path = _caption_font()
-    font_arg  = f"fontfile={font_path.replace(':', chr(92)+':')}:" if font_path else ""
+    font_arg  = f"fontfile={filter_path(font_path)}:" if font_path else ""
 
     srt    = Path(srt_path).read_text(encoding="utf-8")
     blocks = re.split(r"\n\n+", srt.strip())
@@ -575,7 +582,7 @@ def _drawtext_filter(srt_path: str, tmp_dir: Path,
         for li, line in enumerate(lines):
             cue_file = tmp_dir / f"cue_{cue_n:03d}.txt"
             cue_file.write_text(line, encoding="utf-8")
-            tf_path = str(cue_file).replace(":", "\\:")
+            tf_path = filter_path(cue_file)
             cue_n += 1
             # Bottom-anchor: last line at base_y, earlier lines stack upward
             y_line = base_y - (n_lines - 1 - li) * line_gap
@@ -723,7 +730,7 @@ def assemble_video(video_id: str, media_items, audio_path: str,
             # ── Step 3: concat segments ───────────────────────────────
             list_file = tmp_dir / "concat.txt"
             list_file.write_text(
-                "\n".join(f"file '{Path(s).absolute()}'" for s in segment_paths)
+                "\n".join(concat_entry(s) for s in segment_paths)
             )
             raw_mp4 = str(tmp_dir / "raw.mp4")
             r = subprocess.run([

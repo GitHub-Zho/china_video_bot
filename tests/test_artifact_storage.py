@@ -139,7 +139,7 @@ def test_resolve_detects_a_same_size_checksum_mismatch(tmp_path):
         store.resolve(ref)
 
 
-def test_resolve_classifies_an_outward_pointing_symlink_as_content_tampering(tmp_path):
+def test_resolve_classifies_an_outward_pointing_symlink_as_content_tampering(tmp_path, create_symlink):
     """Catch symlink replacement escaping storage root as a validation error instead of tampering."""
     store = FileContentStore(tmp_path)
     ref = store.persist(b"original", StorageMode.FILE, "application/json", Path("one.json"))
@@ -147,7 +147,7 @@ def test_resolve_classifies_an_outward_pointing_symlink_as_content_tampering(tmp
     external_path = tmp_path.parent / "external.json"
     external_path.write_bytes(b"external")
     stored_path.unlink()
-    stored_path.symlink_to(external_path)
+    create_symlink(stored_path, external_path)
 
     with pytest.raises(ContentIntegrityError):
         store.resolve(ref)

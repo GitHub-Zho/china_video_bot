@@ -7,6 +7,34 @@ Short-form China travel/culture content, ~25–60 s, fully automated.
 
 ---
 
+## Local development: macOS and native Windows
+
+Use the same Git repository and workflow/artifact schemas on both systems. Python 3.12 is recommended; install a native FFmpeg build with FFprobe, libx264 and drawtext (and preferably libass/subtitles). No WSL, Docker or virtual machine is required for the local applications. Do not copy a virtual environment or blindly migrate credentials between machines.
+
+**Windows PowerShell** (from the repository root):
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe scripts/check_environment.py --mode workspace
+.\.venv\Scripts\python.exe -m workspace.app
+# Legacy generation UI (local-only):
+.\.venv\Scripts\python.exe -m launcher.app
+```
+
+Or use `scripts/start_local.ps1` (default Workspace; `-Mode legacy` for the legacy UI; `-CheckOnly` for read-only diagnostics). If PowerShell policy prevents scripts, use the direct Python commands above rather than changing system policy. Set `$env:FFMPEG_BIN` / `$env:FFPROBE_BIN` only if the native binaries are not detected.
+
+**macOS** (from repository root):
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python scripts/check_environment.py --mode workspace
+.venv/bin/python -m workspace.app
+```
+
+The staged Workspace is at `http://127.0.0.1:7861` (`scripts/start_workspace.command` on macOS); the existing legacy UI remains at `http://127.0.0.1:7860`. The Workspace's offline synthetic demo is the safe first acceptance test: create, approve successive stages, render/reopen a silent local preview. See [Workspace guide](docs/architecture/PROJECT_WORKSPACE.md) and [cross-platform verification](docs/architecture/CROSS_PLATFORM.md). Neither startup nor preflight publishes anything.
+
 ## Local browser launcher
 
 Use the local UI when you want to generate videos without typing CLI commands or opening Codex.

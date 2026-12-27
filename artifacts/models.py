@@ -241,7 +241,7 @@ class ContentRef:
     def _validate_relative_path(value: object) -> str:
         if not isinstance(value, (str, Path)):
             raise ValueError("path must be a relative path")
-        serialized_path = str(value)
+        serialized_path = value.as_posix() if isinstance(value, Path) else str(value)
         if not serialized_path.strip():
             raise ValueError("path must be a concrete relative path")
         if "\\" in serialized_path:

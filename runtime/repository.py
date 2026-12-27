@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import re
 import tempfile
 import uuid
-from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Callable, Iterator, Mapping
+from typing import Callable, Mapping
+
+from platform_support import exclusive_file_lock, replace_file, fsync_directory
 
 from .models import (
     InputBinding,
@@ -417,7 +417,7 @@ class RuntimeRepository:
                 handle.write(encoded)
                 handle.flush()
                 os.fsync(handle.fileno())
-            os.replace(temporary_name, path)
+            replace_file(temporary_name, path)
             RuntimeRepository._fsync_directory(path.parent)
         except Exception:
             try:
@@ -426,21 +426,6 @@ class RuntimeRepository:
                 pass
             raise
 
-    @staticmethod
-    def _fsync_directory(directory: Path) -> None:
-        descriptor = os.open(directory, os.O_RDONLY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+    _fsync_directory = staticmethod(fsync_directory)
 
-    @staticmethod
-    @contextmanager
-    def _lock(path: Path) -> Iterator[None]:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a+b") as handle:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
-            try:
-                yield
-            finally:
-                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    _lock = staticmethod(exclusive_file_lock)

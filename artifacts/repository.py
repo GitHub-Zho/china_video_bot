@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import tempfile
 import uuid
-from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
-from typing import Callable, Iterator, Mapping
+from typing import Callable, Mapping
+
+from platform_support import exclusive_file_lock, replace_file
 
 from .drafts import WorkingDraft
 from .models import (
@@ -510,7 +510,7 @@ class ArtifactRepository:
                 temporary_file.write(data)
                 temporary_file.flush()
                 os.fsync(temporary_file.fileno())
-            os.replace(temporary_name, path)
+            replace_file(temporary_name, path)
         except BaseException:
             try:
                 os.unlink(temporary_name)
@@ -518,13 +518,4 @@ class ArtifactRepository:
                 pass
             raise
 
-    @staticmethod
-    @contextmanager
-    def _lock(path: Path) -> Iterator[None]:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a+b") as lock_file:
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
-            try:
-                yield
-            finally:
-                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+    _lock = staticmethod(exclusive_file_lock)

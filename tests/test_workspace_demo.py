@@ -93,14 +93,14 @@ def test_demo_creation_fails_cleanly_without_ffmpeg(tmp_path, monkeypatch):
     assert stores.get("demo").list_projects() == []
 
 
-def test_blocked_paths_cover_linked_existing_repository(tmp_path):
+def test_blocked_paths_cover_linked_existing_repository(tmp_path, create_symlink):
     from workspace.composition import WorkspaceStores
 
     data_root = tmp_path / "workspace"
     real_root = tmp_path / "projects"
     external_artifacts = tmp_path / "external_artifacts"
     real_root.mkdir()
-    (real_root / "artifacts").symlink_to(external_artifacts, target_is_directory=True)
+    create_symlink(real_root / "artifacts", external_artifacts, target_is_directory=True)
     stores = WorkspaceStores(data_root, real_root=real_root)
     assert set(stores.blocked_paths) == {
         (data_root / "demo").resolve(),
@@ -115,7 +115,7 @@ def test_blocked_paths_cover_linked_existing_repository(tmp_path):
 
 
 @pytest.mark.parametrize("alias", ["same", "nested", "linked", "linked_artifacts"])
-def test_rejects_overlapping_demo_and_real_stores(tmp_path, alias):
+def test_rejects_overlapping_demo_and_real_stores(tmp_path, alias, create_symlink):
     from workspace.composition import WorkspaceStores
 
     demo_root = tmp_path / "demo"
@@ -124,11 +124,11 @@ def test_rejects_overlapping_demo_and_real_stores(tmp_path, alias):
         real_root /= "projects"
     elif alias == "linked":
         real_root = tmp_path / "existing"
-        real_root.symlink_to(demo_root, target_is_directory=True)
+        create_symlink(real_root, demo_root, target_is_directory=True)
     elif alias == "linked_artifacts":
         real_root = tmp_path / "existing"
         real_root.mkdir()
-        (real_root / "artifacts").symlink_to(demo_root / "artifacts", target_is_directory=True)
+        create_symlink(real_root / "artifacts", demo_root / "artifacts", target_is_directory=True)
     with pytest.raises(ValueError, match="separate"):
         WorkspaceStores(tmp_path, real_root=real_root)
 

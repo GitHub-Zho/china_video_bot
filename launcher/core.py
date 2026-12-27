@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import queue
-import signal
 import subprocess
 import sys
 import threading
@@ -15,6 +14,8 @@ from pathlib import Path
 from typing import Any, Callable, Iterator, Literal
 from urllib.parse import urlparse
 
+
+from platform_support import process_group_options, stop_process_tree
 
 Mode = Literal["topic", "video"]
 RESULT_MARKER = "[run.py] RESULT_JSON "
@@ -224,22 +225,7 @@ class PipelineRunner:
         self._command_builder = command_builder
         self._lock = threading.Lock()
 
-    @staticmethod
-    def _stop_process_group(process: Any) -> None:
-        """Terminate and reap the child plus FFmpeg/yt-dlp descendants."""
-        if process.poll() is not None:
-            process.wait()
-            return
-        try:
-            os.killpg(process.pid, signal.SIGTERM)
-            process.wait(timeout=5)
-        except (ProcessLookupError, subprocess.TimeoutExpired):
-            if process.poll() is None:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                process.wait()
+    _stop_process_group = staticmethod(stop_process_tree)
 
     def run(self, request: LaunchRequest) -> Iterator[RunEvent]:
         if not self._lock.acquire(blocking=False):
@@ -258,15 +244,18 @@ class PipelineRunner:
             try:
                 child_env = os.environ.copy()
                 child_env["PYTHONUNBUFFERED"] = "1"
+                child_env["PYTHONIOENCODING"] = "utf-8"
                 process = self._popen(
                     command,
                     cwd=self.repo_root,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     bufsize=1,
                     env=child_env,
-                    start_new_session=True,
+                    **process_group_options(),
                 )
             except OSError as exc:
                 yield RunEvent("error", f"无法启动生成进程：{exc}")

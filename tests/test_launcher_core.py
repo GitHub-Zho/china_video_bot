@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import sys
+import os
+import subprocess
 import time
 from pathlib import Path
 
@@ -137,8 +139,9 @@ def test_discover_outputs_returns_newest_eligible_run(tmp_path: Path) -> None:
     reels = newer / "reels.mp4"
     youtube.touch()
     reels.touch()
-    older.touch()
-    newer.touch()
+    # Filesystem timestamp granularity differs across operating systems.
+    os.utime(older, (1, 1))
+    os.utime(newer, (2, 2))
 
     results = discover_outputs(tmp_path, started_at=0)
     result = results[0]
@@ -301,8 +304,15 @@ def test_closing_runner_stops_and_reaps_real_process(tmp_path: Path) -> None:
         f"pathlib.Path({str(pid_file)!r}).write_text(str(os.getpid())); "
         "print('ready'); time.sleep(60)"
     )
+    children = []
+    def capture_process(*args, **kwargs):
+        process = subprocess.Popen(*args, **kwargs)
+        children.append(process)
+        return process
+
     runner = PipelineRunner(
         tmp_path,
+        popen=capture_process,
         command_builder=lambda request, python: [python, "-c", script],
     )
     events = runner.run(LaunchRequest(mode="topic", prompt="Guilin"))
@@ -310,9 +320,9 @@ def test_closing_runner_stops_and_reaps_real_process(tmp_path: Path) -> None:
     assert next(events) == RunEvent("log", "ready")
     events.close()
 
-    pid = int(pid_file.read_text())
-    with pytest.raises(ProcessLookupError):
-        __import__("os").kill(pid, 0)
+    assert children[0].pid == int(pid_file.read_text())
+    assert children[0].poll() is not None
+    assert children[0].wait(timeout=1) is not None
     assert runner._lock.acquire(blocking=False)
     runner._lock.release()
 
@@ -324,8 +334,15 @@ def test_quiet_process_yields_cancellable_heartbeat(tmp_path: Path) -> None:
         f"pathlib.Path({str(pid_file)!r}).write_text(str(os.getpid())); "
         "time.sleep(2)"
     )
+    children = []
+    def capture_process(*args, **kwargs):
+        process = subprocess.Popen(*args, **kwargs)
+        children.append(process)
+        return process
+
     runner = PipelineRunner(
         tmp_path,
+        popen=capture_process,
         command_builder=lambda request, python: [python, "-c", script],
     )
     events = runner.run(LaunchRequest(mode="topic", prompt="Guilin"))
@@ -338,8 +355,8 @@ def test_quiet_process_yields_cancellable_heartbeat(tmp_path: Path) -> None:
 
     events.close()
 
-    pid = int(pid_file.read_text())
-    with pytest.raises(ProcessLookupError):
-        __import__("os").kill(pid, 0)
+    assert children[0].pid == int(pid_file.read_text())
+    assert children[0].poll() is not None
+    assert children[0].wait(timeout=1) is not None
     assert runner._lock.acquire(blocking=False)
     runner._lock.release()

@@ -28,8 +28,8 @@ python-dotenv>=1.0.0
 # Local browser launcher
 gradio>=6.0,<7.0
 
-# Optional: style learning from a YouTube URL
-# yt-dlp>=2024.0.0
+# Reference media acquisition (only use authorized media)
+yt-dlp>=2024.8.6
 faster-whisper>=1.0     # word-level alignment for passage-mode voice timing
 librosa>=0.10           # music library indexing (BPM / beat grid / energy)
 # chatterbox-tts        # OPTIONAL better voice engine (~2GB torch) — uncomment to enable

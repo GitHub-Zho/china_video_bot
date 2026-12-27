@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import subprocess
-import sys
 import time
 from fractions import Fraction
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from platform_support import media_tool
 from timeline.models import FRAMES_PER_SECOND, MICROSECONDS_PER_SECOND, TimelineClip, TimelineV1
 
 
@@ -32,8 +31,7 @@ class PreviewRenderError(ValueError):
 
 
 def _run(tool: str, args: list[str], deadline: float, action: str) -> bytes:
-    adjacent = Path(sys.executable).with_name(tool)
-    binary = os.environ.get(f"{tool.upper()}_BIN", str(adjacent) if adjacent.is_file() else tool)
+    binary = media_tool(tool)
     name = "FFmpeg" if tool == "ffmpeg" else "FFprobe"
     timeout = min(_PROCESS_TIMEOUT, deadline - time.monotonic())
     if timeout <= 0:

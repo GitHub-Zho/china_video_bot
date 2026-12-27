@@ -1,0 +1,10 @@
+# China Video Bot — Project Review
+
+The existing architectural source of truth is [Architecture handoff](docs/architecture/CODEX_ARCHITECTURE_HANDOFF.md), with individual implementation documents under `docs/architecture/`. Preserve the historical implementation results and locked contracts; this review records new cross-platform decisions and verification, not a rewrite.
+
+## 2026-12-27 — Native Windows portability
+
+- Owner requested the original shared project become natively cross-platform, preserving macOS, not a Windows fork or WSL workaround. Read the actual macOS checkout (clean `main` at `d1b81a9`), used an isolated checkout of the same commit. Concrete startup blocker: `fcntl` imports in three persistence repositories; additional failure risks in directory sync, native path serialization, process teardown, media binary discovery, font fallbacks and FFmpeg escaping.
+- Added one small platform boundary and native launchers, adapted existing domain callers without changing persisted schema, workflow versions, stage/approval gates, API or credentials. No system features installed on the owner's machines. See [CROSS_PLATFORM.md](docs/architecture/CROSS_PLATFORM.md).
+- Acceptance: Linux regression and real silent demo/FFmpeg checks, plus independent native Windows and macOS verification. Native acceptance is not implied by a successful Linux run or a synthetic fixture. Do not merge as verified native release until corresponding evidence exists.
+- Local native Linux x86_64, Python 3.12.16, FFmpeg/FFprobe 7.1.6: both drawtext and subtitles available, 423 tests passed (one existing/environment warning), including real cross-process locking, atomic replacement, child/descendant cancellation and punctuation/Unicode media paths. The actual `workspace.app` served HTTP 200 Gradio HTML using an isolated data directory. This is Linux evidence only. Native Windows/macOS matrix configured to run the same offline tests, with native media binaries; no API credentials or external video sources. Pending independent native matrix and owner's local machine validation.

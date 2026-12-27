@@ -26,7 +26,7 @@ How it fits in the pipeline:
 import subprocess
 from pathlib import Path
 
-from config.settings import FFMPEG_BIN
+from config.settings import FFMPEG_BIN, FFPROBE_BIN
 
 
 # ── Timestamp helpers ─────────────────────────────────────────────────────────
@@ -304,7 +304,7 @@ def extract_reference_from_range(url: str,
     # ── Sample frames every sample_interval seconds ───────────────────────────
     # Probe actual clip duration (may differ slightly from requested range)
     probe = subprocess.run(
-        ["ffprobe", "-v", "quiet", "-show_entries", "format=duration",
+        [FFPROBE_BIN, "-v", "quiet", "-show_entries", "format=duration",
          "-of", "csv=p=0", str(range_clip)],
         capture_output=True, text=True,
     )
