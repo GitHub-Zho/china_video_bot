@@ -23,7 +23,7 @@ import argparse
 import json
 import sys
 import traceback
-from pathlib import Path
+from pathlib import Path, PurePath
 
 # Make the project root importable when run as `python scripts/run.py`
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -33,7 +33,11 @@ from launcher.core import RESULT_MARKER
 
 def _emit_result_marker(result) -> None:
     """Emit one machine-readable result line for local launchers."""
-    print(f"{RESULT_MARKER}{json.dumps(result, default=str, ensure_ascii=False)}")
+    def serialize(value):
+        # Keep launcher paths portable without rewriting arbitrary strings.
+        return value.as_posix() if isinstance(value, PurePath) else str(value)
+
+    print(f"{RESULT_MARKER}{json.dumps(result, default=serialize, ensure_ascii=False)}")
 
 
 def main() -> int:

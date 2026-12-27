@@ -13,9 +13,21 @@ from timeline.models import TimelineClip, TimelineV1
 
 
 def _render(source, stream_index, timeline):
-    from preview.renderer import render_preview
+    from preview import renderer
+    from unittest.mock import patch
 
-    return render_preview(source, stream_index, timeline)
+    # Capture diagnostics only for these generated local test fixtures.
+    # Production Task errors still must omit raw subprocess stderr.
+    original_run = subprocess.run
+
+    def diagnostic_run(*args, **kwargs):
+        result = original_run(*args, **kwargs)
+        if result.returncode and result.stderr:
+            print("Synthetic preview subprocess failed:", result.stderr.decode("utf-8", errors="replace"))
+        return result
+
+    with patch.object(renderer.subprocess, "run", diagnostic_run):
+        return renderer.render_preview(source, stream_index, timeline)
 
 
 def _timeline(*intervals):

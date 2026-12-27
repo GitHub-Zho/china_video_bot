@@ -187,7 +187,7 @@ def _encode_clip(
             "-nostdin", "-xerror", "-copyts", *_LOCAL_MP4, "-i", str(source),
             "-map", f"0:{stream_index}",
             "-map_metadata", "-1", "-map_metadata:s:v", "-1", "-map_chapters", "-1",
-            "-filter:v", filters, "-frames:v", str(clip.frame_count), "-vsync", "0",
+            "-filter:v", filters, "-frames:v", str(clip.frame_count), "-fps_mode", "passthrough",
             "-c:v", "libx264", "-preset", "veryfast", "-bf", "0", "-pix_fmt", "yuv420p",
             "-crf", "23", "-maxrate", "1600k", "-bufsize", "3200k",
             "-video_track_timescale", "25000", "-f", "mp4", str(output),

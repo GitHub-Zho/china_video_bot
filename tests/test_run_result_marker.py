@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from launcher.core import RESULT_MARKER
 from scripts.run import _emit_result_marker
@@ -12,6 +12,7 @@ def test_emit_result_marker_serializes_nested_paths(capsys) -> None:
         {
             "growth": Path("output/demo_growth/youtube.mp4"),
             "info": "output/demo_info/brief.json",
+            "nested": [PureWindowsPath("output/demo/preview.mp4")],
         }
     )
 
@@ -20,4 +21,5 @@ def test_emit_result_marker_serializes_nested_paths(capsys) -> None:
     assert json.loads(line[len(RESULT_MARKER) :]) == {
         "growth": "output/demo_growth/youtube.mp4",
         "info": "output/demo_info/brief.json",
+        "nested": ["output/demo/preview.mp4"],
     }
